@@ -1,0 +1,21 @@
+go mod init - creates a new Go module in the current directory by generating a go.mod file. This file marks the root of your module and tracks your project's dependencies.
+
+import "fmt" - fmt package is for formatting text, including printing in the console
+
+go run . - runs the application
+
+go mod tidy - adds/removes dependencies in go.mod and go.sum
+
+go.sum - file that contains <module path> <version> <hash>; When the go command downloads a module .mod or .zip file into the module cache, it computes a hash and checks that the hash matches the corresponding hash in the main module’s go.sum file.
+
+go get . - adds new dependencies 
+
+curl - curl is a command-line tool that lets you send HTTP requests without needing Postman or a browser.
+
+gin.Default() - includes logger and recovery middleware (catches and returns 500 error instead of crashing), returns gin engine instance
+
+gin.Context - it carries request details, validates and serializes JSON, and more. 
+
+Context.IndentedJSON - to serailize the struct into JSON and add it to the response
+
+scp  - Secure Copy Protocol is a command-line tool for securely transferring files between hosts over SSH.
