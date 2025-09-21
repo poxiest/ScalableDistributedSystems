@@ -15,42 +15,13 @@ provider "aws" {
   region     = "us-east-1" # Which region you are working on
 }
 
-# Create Elastic IP
-resource "aws_eip" "web_server_eip1" {
-  domain = "vpc"  # Use "vpc" for VPC, omit for EC2-Classic
-  
-  # Optional: depends_on to ensure EC2 instance is created first
-  depends_on = [aws_instance.demo-instance]
-  
-  tags = {
-    Name = "web-server-elastic-ip"
-  }
-}
+# --- Networking ---
 
-# Associate Elastic IP with EC2 instance
-resource "aws_eip_association" "web_server_eip_association1" {
-  instance_id   = aws_instance.demo-instance.id
-  allocation_id = aws_eip.web_server_eip1.id
-}
+# Security group to allow SSH (port 22) and Web Traffic (port 8080)
+resource "aws_security_group" "web_sg" {
+  name        = "allow_ssh_and_web"
+  description = "Allow SSH from my IP and web traffic on 8080"
 
-# Your ec2 instance
-resource "aws_instance" "demo-instance" {
-  ami                    = data.aws_ami.al2023.id
-  instance_type          = "t2.micro"
-  iam_instance_profile   = "LabInstanceProfile"
-  vpc_security_group_ids = [aws_security_group.ssh.id]
-  key_name               = var.ssh_key_name
-
-  tags = {
-    Name = "terraform-created-instance-:)"
-  }
-}
-
-# Your security that grants ssh access from 
-# your ip address to your ec2 instance
-resource "aws_security_group" "ssh" {
-  name        = "allow_ssh_from_me"
-  description = "SSH from a single IP"
   ingress {
     description = "SSH"
     from_port   = 22
@@ -79,41 +50,34 @@ data "aws_ami" "al2023" {
   owners      = ["amazon"]
   filter {
     name   = "name"
-    values = ["al2023-ami-*-x86_64-ebs"]
+    values = ["al2023-ami-*-x86_64"]
   }
 }
 
-output "ec2_public_dns" {
-  value = aws_instance.demo-instance.public_dns
-}
-
-# Create Elastic IP
-resource "aws_eip" "web_server_eip2" {
-  domain = "vpc"  # Use "vpc" for VPC, omit for EC2-Classic
-  
-  # Optional: depends_on to ensure EC2 instance is created first
-  depends_on = [aws_instance.demo-instance2]
-  
-  tags = {
-    Name = "web-server-elastic-ip2"
-  }
-}
-
-# Associate Elastic IP with EC2 instance
-resource "aws_eip_association" "web_server_eip_association2" {
-  instance_id   = aws_instance.demo-instance2.id
-  allocation_id = aws_eip.web_server_eip2.id
-}
-
-# Your ec2 instance
-resource "aws_instance" "demo-instance2" {
+# EC2 instance that runs our setup script
+resource "aws_instance" "demo-instance" {
   ami                    = data.aws_ami.al2023.id
   instance_type          = "t2.micro"
   iam_instance_profile   = "LabInstanceProfile"
-  vpc_security_group_ids = [aws_security_group.ssh.id]
+  vpc_security_group_ids = [aws_security_group.web_sg.id]
   key_name               = var.ssh_key_name
 
+  # This is the key part: run the setup script at launch
+  user_data = file("${path.module}/setup.sh")
+
   tags = {
-    Name = "terraform-created-instance-2:))"
+    Name = "terraform-docker-instance"
   }
+}
+
+# --- Outputs ---
+
+output "instance_public_ip" {
+  description = "Public IP address of the EC2 instance. This will change on stop/start."
+  value       = aws_instance.demo-instance.public_ip
+}
+
+output "instance_public_dns" {
+  description = "Public DNS of the EC2 instance. This will change on stop/start."
+  value       = aws_instance.demo-instance.public_dns
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 )
@@ -14,16 +15,31 @@ type album struct {
 	Price  float64 `json:"price"`
 }
 
-// albums slice to seed record album data.
-var albums = []album{
-	{ID: "1", Title: "Blue Train", Artist: "John Coltrane", Price: 56.99},
-	{ID: "2", Title: "Jeru", Artist: "Gerry Mulligan", Price: 17.99},
-	{ID: "3", Title: "Sarah Vaughan and Clifford Brown", Artist: "Sarah Vaughan", Price: 39.99},
+// albumStore is a struct that holds the map of albums and a mutex to protect it.
+// This is the idiomatic way to handle shared state in Go.
+type albumStore struct {
+	mu     sync.RWMutex
+	albums map[string]album
+}
+
+// Initialize our concurrent-safe store with some seed data.
+var store = albumStore{
+	albums: map[string]album{
+		"1": {ID: "1", Title: "Blue Train", Artist: "John Coltrane", Price: 56.99},
+		"2": {ID: "2", Title: "Jeru", Artist: "Gerry Mulligan", Price: 17.99},
+		"3": {ID: "3", Title: "Sarah Vaughan and Clifford Brown", Artist: "Sarah Vaughan", Price: 39.99},
+	},
 }
 
 // getAlbums responds with the list of all albums as JSON.
 func getAlbums(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, albums)
+	store.mu.RLock()
+	defer store.mu.RUnlock()
+	allAlbums := make([]album, 0, len(store.albums))
+	for _, a := range store.albums {
+		allAlbums = append(allAlbums, a)
+	}
+	c.IndentedJSON(http.StatusOK, allAlbums)
 }
 
 // postAlbums adds an album from JSON received in the request body.
@@ -36,23 +52,22 @@ func postAlbums(c *gin.Context) {
 		return
 	}
 
-	// Add the new album to the slice.
-	albums = append(albums, newAlbum)
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	store.albums[newAlbum.ID] = newAlbum
 	c.IndentedJSON(http.StatusCreated, newAlbum)
 }
 
-// getAlbumByID locates the album whose ID value matches the id
-// parameter sent by the client, then returns that album as a response.
+// getAlbumByID locates the album whose ID value matches the id parameter.
 func getAlbumByID(c *gin.Context) {
 	id := c.Param("id")
+	store.mu.RLock()
+	defer store.mu.RUnlock()
 
-	// Loop through the list of albums, looking for
-	// an album whose ID value matches the parameter.
-	for _, a := range albums {
-		if a.ID == id {
-			c.IndentedJSON(http.StatusOK, a)
-			return
-		}
+	album, ok := store.albums[id]
+	if ok {
+		c.IndentedJSON(http.StatusOK, album)
+		return
 	}
 	c.IndentedJSON(http.StatusNotFound, gin.H{"message": "album not found"})
 }
