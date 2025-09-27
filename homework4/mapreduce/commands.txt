@@ -1,0 +1,165 @@
+-- SPLITTER --
+
+docker build -t mapreduce-splitter .
+docker run -p 8080:8080 -e S3_BUCKET=mapreduce-bucket-vishaak98 -e AWS_REGION=us-east-1 mapreduce-splitter
+
+ECR_URL=$(aws ecr describe-repositories \
+  --repository-names mapreduce-splitter \
+  --region us-east-1 \
+  --query 'repositories[0].repositoryUri' \
+  --output text)
+
+echo "ECR URL: $ECR_URL"
+
+ECR_BASE=$(echo $ECR_URL | cut -d'/' -f1)
+
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $ECR_BASE
+
+docker tag mapreduce-splitter:latest $ECR_URL:latest
+
+docker buildx build \
+  --platform linux/amd64 \
+  --push \
+  -t $ECR_URL . 
+
+aws ecr list-images \
+  --repository-name mapreduce-splitter \
+  --region us-east-1 \
+  --query 'imageIds[*].imageTag' \
+  --output table
+
+-- Create TASK Definition
+
+-- command to run tasks
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-splitter \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+
+-- command to list tasks in a cluster
+aws ecs list-tasks \
+    --cluster wordcount-mapreduce-cluster \
+    --family mapreduce-splitter \
+    --desired-status RUNNING
+
+
+
+-- MAPPER --
+docker build -t mapreduce-mapper .
+
+ECR_URL=$(aws ecr describe-repositories \
+  --repository-names mapreduce-mapper \
+  --region us-east-1 \
+  --query 'repositories[0].repositoryUri' \
+  --output text)
+
+echo "ECR URL: $ECR_URL"
+
+ECR_BASE=$(echo $ECR_URL | cut -d'/' -f1)
+
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $ECR_BASE
+
+docker tag mapreduce-mapper:latest $ECR_URL:latest
+
+docker buildx build \
+  --platform linux/amd64 \
+  --push \
+  -t $ECR_URL . 
+
+aws ecr list-images \
+  --repository-name mapreduce-mapper \
+  --region us-east-1 \
+  --query 'imageIds[*].imageTag' \
+  --output table
+
+-- Create TASK Definition
+
+-- command to run tasks
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-mapper-td --count 3 \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+
+-- command to list tasks in a cluster
+aws ecs list-tasks \
+    --cluster wordcount-mapreduce-cluster \
+    --family mapreduce-mapper-td \
+    --desired-status RUNNING
+
+-- REDUCER --
+docker build -t mapreduce-reducer .
+
+ECR_URL=$(aws ecr describe-repositories \
+  --repository-names mapreduce-reducer \
+  --region us-east-1 \
+  --query 'repositories[0].repositoryUri' \
+  --output text)
+
+echo "ECR URL: $ECR_URL"
+
+ECR_BASE=$(echo $ECR_URL | cut -d'/' -f1)
+
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $ECR_BASE
+
+docker tag mapreduce-mapper:latest $ECR_URL:latest
+
+docker buildx build \
+  --platform linux/amd64 \
+  --push \
+  -t $ECR_URL . 
+
+aws ecr list-images \
+  --repository-name mapreduce-reducer \
+  --region us-east-1 \
+  --query 'imageIds[*].imageTag' \
+  --output table
+
+-- Create TASK Definition
+
+-- command to run tasks
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-reducer-td \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+
+-- command to list tasks in a cluster
+aws ecs list-tasks \
+    --cluster wordcount-mapreduce-cluster \
+    --family mapreduce-reducer-td \
+    --desired-status RUNNING
+
+
+-- get all the public ips
+chmod +x get_public_ip.sh                     
+./get_public_ip.sh wordcount-mapreduce-cluster
+
+
+-- to run tasks
+
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-splitter \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-mapper-td --count 3 \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+
+aws ecs run-task \
+--cluster wordcount-mapreduce-cluster \
+--task-definition mapreduce-reducer-td \
+--launch-type FARGATE \
+--network-configuration "awsvpcConfiguration={subnets=[subnet-068ea197bc68de130, subnet-01848a4826ae3e130, subnet-031a47ace945b2001, \
+subnet-060e4bd9900416b67, subnet-06e1e4de6346fe7c8, subnet-077e67cd70f87c22c],securityGroups=[sg-06ba80d76413a89f4],assignPublicIp=ENABLED}" 
+

@@ -38,7 +38,7 @@ func regularMutex() {
 }
 
 func main() {
-	// regularMutex()
-	// rwmutex()
+	regularMutex()
+	rwmutex()
 	syncmap()
 }
