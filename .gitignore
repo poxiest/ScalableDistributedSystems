@@ -3,3 +3,11 @@ homework2/terraform.tfvars
 homework2/terrafor*
 homework2/.terraform*
 homework2/homework1.pem
+
+/vscode
+.vscode/*
+
+**.tfvars
+**.tfstate
+**.tfstate.*
+**/.terraform/
