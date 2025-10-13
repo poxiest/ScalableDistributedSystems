@@ -13,9 +13,13 @@ func main() {
 	// Initialize Gin router
 	router := gin.Default()
 
-	// Initialize product service
+	// Initialize product service (this will load 100,000 products)
+	log.Println("Initializing product service and loading 100,000 products...")
 	productService := services.NewProductService()
 	productHandler := handlers.NewProductHandler(productService)
+	
+	// Log the number of products loaded
+	log.Printf("Successfully loaded %d products into memory", productService.GetTotalProductCount())
 
 	// API v1 group
 	v1 := router.Group("/v1")
@@ -23,6 +27,7 @@ func main() {
 		// Product endpoints
 		products := v1.Group("/products")
 		{
+			products.GET("/search", productHandler.SearchProducts)
 			products.GET("/:productId", productHandler.GetProduct)
 			products.POST("/:productId/details", productHandler.AddProductDetails)
 		}
@@ -30,7 +35,10 @@ func main() {
 
 	// Health check endpoint
 	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "healthy"})
+		c.JSON(http.StatusOK, gin.H{
+			"status":         "healthy",
+			"total_products": productService.GetTotalProductCount(),
+		})
 	})
 
 	port := ":8080"

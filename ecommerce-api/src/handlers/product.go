@@ -3,9 +3,11 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"ecommerce-api/models"
 	"ecommerce-api/services"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -87,4 +89,42 @@ func (h *ProductHandler) AddProductDetails(c *gin.Context) {
 
 	// Return 204 No Content on success
 	c.Status(http.StatusNoContent)
+}
+
+// SearchProducts handles GET /products/search
+func (h *ProductHandler) SearchProducts(c *gin.Context) {
+	// Get query parameters
+	query := c.Query("q")
+	brand := c.Query("brand")
+	category := c.Query("category")
+	
+	// At least one search parameter is required
+	if query == "" && brand == "" && category == "" {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Error:   "MISSING_QUERY",
+			Message: "At least one search parameter is required",
+			Details: "Please provide 'q', 'brand', or 'category' query parameter",
+		})
+		return
+	}
+	
+	// Combine search terms with comma separation for OR logic
+	var searchTerms []string
+	if query != "" {
+		searchTerms = append(searchTerms, query)
+	}
+	if brand != "" {
+		searchTerms = append(searchTerms, brand)
+	}
+	if category != "" {
+		searchTerms = append(searchTerms, category)
+	}
+	
+	combinedQuery := strings.Join(searchTerms, ",")
+	
+	// Perform search
+	searchResponse, _ := h.service.SearchProducts(combinedQuery)
+
+	// Return search results
+	c.JSON(http.StatusOK, searchResponse)
 }
