@@ -1,5 +1,4 @@
 # Wire together four focused modules: network, ecr, logging, ecs.
-
 module "network" {
   source         = "./modules/network"
   service_name   = var.service_name
@@ -23,8 +22,8 @@ data "aws_iam_role" "lab_role" {
 }
 
 module "ecs" {
-  source             = "./modules/ecs"
-  service_name       = var.service_name
+  source              = "./modules/ecs"
+  service_name        = var.service_name
   image              = "${module.ecr.repository_url}:latest"
   container_port     = var.container_port
   subnet_ids         = module.network.subnet_ids
@@ -34,22 +33,28 @@ module "ecs" {
   log_group_name     = module.logging.log_group_name
   ecs_count          = var.ecs_count
   region             = var.aws_region
+  
+  # New ALB-related parameters
+  vpc_id                = module.network.vpc_id
+  alb_security_group_id = module.network.alb_security_group_id
+  public_subnet_ids     = module.network.subnet_ids  # Using same subnets for ALB
+  health_check_path     = var.health_check_path
 }
 
-
-// Build & push the Go app image into ECR
+# Build & push the Go app image into ECR
 resource "docker_image" "app" {
-  # Use the URL from the ecr module, and tag it "latest"
   name = "${module.ecr.repository_url}:latest"
-
   build {
-    # relative path from terraform/ → src/
     context = "../src"
-    # Dockerfile defaults to "Dockerfile" in that context
   }
 }
 
 resource "docker_registry_image" "app" {
-  # this will push :latest → ECR
   name = docker_image.app.name
+}
+
+# Output the ALB DNS name so you can access your application
+output "alb_url" {
+  value       = "http://${module.ecs.alb_dns_name}"
+  description = "URL to access the application"
 }

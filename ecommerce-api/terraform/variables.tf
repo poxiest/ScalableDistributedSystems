@@ -7,12 +7,12 @@ variable "aws_region" {
 # ECR & ECS settings
 variable "ecr_repository_name" {
   type    = string
-  default = "ecr_service"
+  default = "ecr-service"
 }
 
 variable "service_name" {
   type    = string
-  default = "ecommerce_service"
+  default = "ecommerce-service"
 }
 
 variable "container_port" {
@@ -29,4 +29,10 @@ variable "ecs_count" {
 variable "log_retention_days" {
   type    = number
   default = 3
+}
+
+variable "health_check_path" {
+  description = "Health check path for ALB target group"
+  type        = string
+  default     = "/health"
 }
