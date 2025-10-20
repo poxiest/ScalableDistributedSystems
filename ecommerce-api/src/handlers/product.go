@@ -1,9 +1,13 @@
 package handlers
 
 import (
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"ecommerce-api/models"
 	"ecommerce-api/services"
@@ -22,6 +26,10 @@ func NewProductHandler(service *services.ProductService) *ProductHandler {
 		service: service,
 	}
 }
+
+// Memory leak: never-cleaned cache
+var leakyCache = make(map[string][]byte)
+var cacheMutex sync.Mutex
 
 // GetProduct handles GET /products/:productId
 func (h *ProductHandler) GetProduct(c *gin.Context) {
@@ -97,7 +105,7 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 	query := c.Query("q")
 	brand := c.Query("brand")
 	category := c.Query("category")
-	
+
 	// At least one search parameter is required
 	if query == "" && brand == "" && category == "" {
 		c.JSON(http.StatusBadRequest, models.ErrorResponse{
@@ -107,8 +115,11 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 		})
 		return
 	}
-	
-	// Combine search terms with comma separation for OR logic
+
+	// INTENTIONAL BUG: Memory leak - cache never gets cleaned
+	// Each search allocates 3MB that's never freed
+	leakMemory(query)
+
 	var searchTerms []string
 	if query != "" {
 		searchTerms = append(searchTerms, query)
@@ -119,12 +130,31 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 	if category != "" {
 		searchTerms = append(searchTerms, category)
 	}
-	
+
 	combinedQuery := strings.Join(searchTerms, ",")
-	
+
 	// Perform search
 	searchResponse, _ := h.service.SearchProducts(combinedQuery)
 
 	// Return search results
 	c.JSON(http.StatusOK, searchResponse)
+}
+
+// leakMemory allocates memory that never gets freed
+func leakMemory(query string) {
+	cacheMutex.Lock()
+	defer cacheMutex.Unlock()
+
+	// Create unique key for each request (never reuses cache)
+	key := fmt.Sprintf("%s-%d", query, time.Now().UnixNano())
+
+	// Allocate 3MB per request that never gets freed
+	leakyCache[key] = make([]byte, 3*1024*1024)
+
+	// Log memory growth every 10 requests
+	if len(leakyCache)%10 == 0 {
+		memoryMB := len(leakyCache) * 3
+		log.Printf("[MEMORY-LEAK] Cache size: %d entries ≈ %d MB",
+			len(leakyCache), memoryMB)
+	}
 }

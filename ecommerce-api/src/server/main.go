@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"ecommerce-api/handlers"
+	"ecommerce-api/middleware"
 	"ecommerce-api/services"
 	"github.com/gin-gonic/gin"
 )
@@ -27,9 +28,17 @@ func main() {
 		// Product endpoints
 		products := v1.Group("/products")
 		{
-			products.GET("/search", productHandler.SearchProducts)
 			products.GET("/:productId", productHandler.GetProduct)
 			products.POST("/:productId/details", productHandler.AddProductDetails)
+			
+			searchGroup := products.Group("/search")
+			searchGroup.Use(
+				middleware.BulkheadMiddleware(),        // PATTERN 1: Limit concurrency
+				middleware.CircuitBreakerMiddleware(),  // PATTERN 2: Fail fast on errors
+			)
+			{
+				searchGroup.GET("", productHandler.SearchProducts)
+			}
 		}
 	}
 
