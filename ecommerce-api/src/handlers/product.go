@@ -149,11 +149,11 @@ func leakMemory(query string) {
 	key := fmt.Sprintf("%s-%d", query, time.Now().UnixNano())
 
 	// Allocate 3MB per request that never gets freed
-	leakyCache[key] = make([]byte, 3*1024*1024)
+	leakyCache[key] = make([]byte, 1*1024*1024)
 
 	// Log memory growth every 10 requests
 	if len(leakyCache)%10 == 0 {
-		memoryMB := len(leakyCache) * 3
+		memoryMB := len(leakyCache) * 1
 		log.Printf("[MEMORY-LEAK] Cache size: %d entries ≈ %d MB",
 			len(leakyCache), memoryMB)
 	}

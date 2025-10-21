@@ -2,7 +2,7 @@ from locust import FastHttpUser, task, between
 import random
 
 class ProductLoadTest(FastHttpUser):
-    host = "http://ecommerce-service-alb-944544207.us-east-1.elb.amazonaws.com"
+    host = "http://ecommerce-service-alb-1068332754.us-east-1.elb.amazonaws.com"
     
     # Very aggressive wait time to trigger the crash
     wait_time = between(0.1, 0.5)

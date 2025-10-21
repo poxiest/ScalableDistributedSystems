@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"ecommerce-api/handlers"
 	"ecommerce-api/middleware"
@@ -31,14 +32,17 @@ func main() {
 			products.GET("/:productId", productHandler.GetProduct)
 			products.POST("/:productId/details", productHandler.AddProductDetails)
 			
+			log.Println("Setting up PROTECTED search endpoint with 3 resilience patterns...")
 			searchGroup := products.Group("/search")
 			searchGroup.Use(
-				middleware.BulkheadMiddleware(),        // PATTERN 1: Limit concurrency
-				middleware.CircuitBreakerMiddleware(),  // PATTERN 2: Fail fast on errors
+				middleware.TimeoutMiddleware(2*time.Second),    // PATTERN 1: Timeout (NEW!)
+				middleware.BulkheadMiddleware(),                // PATTERN 2: Limit to 5 concurrent
+				middleware.CircuitBreakerMiddleware(),          // PATTERN 3: Stop on 50% failures
 			)
 			{
 				searchGroup.GET("", productHandler.SearchProducts)
 			}
+			log.Println("Protected search endpoint configured with Timeout + Bulkhead + Circuit Breaker")
 		}
 	}
 
