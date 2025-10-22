@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/sony/gobreaker"
 )
+
 type WorkerPool struct {
 	name       string
 	maxWorkers int
@@ -29,7 +29,7 @@ func (wp *WorkerPool) Acquire() bool {
 	case wp.semaphore <- struct{}{}:
 		return true
 	default:
-		log.Printf("[BULKHEAD] Worker pool '%s' EXHAUSTED (%d/%d busy)", 
+		log.Printf("[BULKHEAD] Worker pool '%s' EXHAUSTED (%d/%d busy)",
 			wp.name, wp.maxWorkers, wp.maxWorkers)
 		return false
 	}
@@ -43,7 +43,7 @@ func (wp *WorkerPool) CurrentLoad() int {
 	return len(wp.semaphore)
 }
 
-var searchWorkerPool = NewWorkerPool("SearchPool", 5)
+var searchWorkerPool = NewWorkerPool("SearchPool", 2)
 
 func BulkheadMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -56,44 +56,16 @@ func BulkheadMiddleware() gin.HandlerFunc {
 			})
 			return
 		}
-		
+
 		defer searchWorkerPool.Release()
-		
+
 		currentLoad := searchWorkerPool.CurrentLoad()
 		if currentLoad >= 4 {
-			log.Printf("[BULKHEAD] High load: %d/%d workers active", 
+			log.Printf("[BULKHEAD] High load: %d/%d workers active",
 				currentLoad, searchWorkerPool.maxWorkers)
 		}
-		
+
 		c.Next()
-	}
-}
-
-func TimeoutMiddleware(timeout time.Duration) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
-		defer cancel()
-
-		c.Request = c.Request.WithContext(ctx)
-
-		finished := make(chan struct{})
-		go func() {
-			c.Next()
-			close(finished)
-		}()
-
-		select {
-		case <-finished:
-			return
-		case <-ctx.Done():
-			c.AbortWithStatusJSON(503, gin.H{
-				"error":   "REQUEST_TIMEOUT",
-				"message": "Request exceeded timeout - fail fast protection active",
-				"pattern": "timeout",
-				"timeout": timeout.String(),
-			})
-			log.Printf("⏱️  [TIMEOUT] Request killed after %v", timeout)
-		}
 	}
 }
 
@@ -101,7 +73,7 @@ var searchCircuitBreaker *gobreaker.CircuitBreaker
 
 func init() {
 	log.Println("[CIRCUIT-BREAKER] Initializing circuit breaker...")
-	
+
 	settings := gobreaker.Settings{
 		Name:        "SearchEndpoint",
 		MaxRequests: 3,
@@ -109,26 +81,26 @@ func init() {
 		Timeout:     20 * time.Second,
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
 			failureRatio := float64(counts.TotalFailures) / float64(counts.Requests)
-			
+
 			shouldTrip := counts.Requests >= 3 && failureRatio >= 0.5
-			
+
 			if counts.Requests%5 == 0 {
-				log.Printf("[CIRCUIT-BREAKER] Status - Requests: %d, Failures: %d, Ratio: %.2f%%", 
+				log.Printf("[CIRCUIT-BREAKER] Status - Requests: %d, Failures: %d, Ratio: %.2f%%",
 					counts.Requests, counts.TotalFailures, failureRatio*100)
 			}
-			
+
 			if shouldTrip {
 				log.Printf("[CIRCUIT-BREAKER] *** OPENING CIRCUIT *** - Failures: %d/%d (%.0f%%)",
 					counts.TotalFailures, counts.Requests, failureRatio*100)
 			}
-			
+
 			return shouldTrip
 		},
 		OnStateChange: func(name string, from gobreaker.State, to gobreaker.State) {
 			log.Printf("[CIRCUIT-BREAKER] *** STATE CHANGE: %s → %s ***", from, to)
 		},
 	}
-	
+
 	searchCircuitBreaker = gobreaker.NewCircuitBreaker(settings)
 	log.Printf("[CIRCUIT-BREAKER] Initialized with state: %s", searchCircuitBreaker.State())
 }
@@ -137,21 +109,21 @@ func CircuitBreakerMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		_, err := searchCircuitBreaker.Execute(func() (interface{}, error) {
 			c.Next()
-			
+
 			status := c.Writer.Status()
-			
+
 			if status >= 500 {
 				log.Printf("[CIRCUIT-BREAKER] Request FAILED with status %d", status)
 				return nil, fmt.Errorf("server error: %d", status)
 			}
-			
+
 			return nil, nil
 		})
 
 		if err != nil {
 			state := searchCircuitBreaker.State()
 			log.Printf("[CIRCUIT-BREAKER] Request REJECTED - circuit is %s", state)
-			
+
 			c.AbortWithStatusJSON(503, gin.H{
 				"error":       "SERVICE_UNAVAILABLE",
 				"message":     "Search temporarily unavailable - circuit breaker protection active",

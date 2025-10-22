@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +32,10 @@ func NewProductHandler(service *services.ProductService) *ProductHandler {
 var leakyCache = make(map[string][]byte)
 var cacheMutex sync.Mutex
 
-// GetProduct handles GET /products/:productId
+// Thresholds
+const cleanupThreshold = 200
+const entriesToRemove = 100
+
 func (h *ProductHandler) GetProduct(c *gin.Context) {
 	// Parse and validate product ID
 	productIDStr := c.Param("productId")
@@ -118,7 +122,7 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 
 	// INTENTIONAL BUG: Memory leak - cache never gets cleaned
 	// Each search allocates 3MB that's never freed
-	leakMemory(query)
+	addToCache(query)
 
 	var searchTerms []string
 	if query != "" {
@@ -140,21 +144,65 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 	c.JSON(http.StatusOK, searchResponse)
 }
 
-// leakMemory allocates memory that never gets freed
-func leakMemory(query string) {
+// addToCache - Adds entry and triggers cleanup if needed
+func addToCache(query string) {
 	cacheMutex.Lock()
 	defer cacheMutex.Unlock()
 
-	// Create unique key for each request (never reuses cache)
-	key := fmt.Sprintf("%s-%d", query, time.Now().UnixNano())
-
-	// Allocate 3MB per request that never gets freed
-	leakyCache[key] = make([]byte, 1*1024*1024)
-
-	// Log memory growth every 10 requests
-	if len(leakyCache)%10 == 0 {
-		memoryMB := len(leakyCache) * 1
-		log.Printf("[MEMORY-LEAK] Cache size: %d entries ≈ %d MB",
-			len(leakyCache), memoryMB)
+	// Check if cleanup needed BEFORE adding
+	if len(leakyCache) >= cleanupThreshold {
+		cleanupCache()
 	}
+
+	// Add new entry
+	key := fmt.Sprintf("%s-%d", query, time.Now().UnixNano())
+	leakyCache[key] = make([]byte, 1*1024*1024) // 1MB per entry
+
+	// Log status
+	if len(leakyCache)%10 == 0 {
+		logMemoryStatus()
+	}
+}
+
+// cleanupCache - Removes oldest 100 entries
+func cleanupCache() {
+	if len(leakyCache) == 0 {
+		return
+	}
+
+	log.Printf("[CLEANUP] Cache at %d entries ≈ %d MB - Starting cleanup...",
+		len(leakyCache), len(leakyCache))
+
+	// Get all keys
+	keys := make([]string, 0, len(leakyCache))
+	for k := range leakyCache {
+		keys = append(keys, k)
+	}
+
+	// Remove first N entries (oldest based on insertion order approximation)
+	removeCount := entriesToRemove
+	if removeCount > len(keys) {
+		removeCount = len(keys)
+	}
+
+	for i := 0; i < removeCount; i++ {
+		delete(leakyCache, keys[i])
+	}
+
+	// Force garbage collection to free memory immediately
+	runtime.GC()
+
+	log.Printf("[CLEANUP] Removed %d entries, remaining: %d entries ≈ %d MB",
+		removeCount, len(leakyCache), len(leakyCache))
+}
+
+func logMemoryStatus() {
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+
+	log.Printf("[MEMORY] Cache: %d entries ≈ %d MB | System Memory: Alloc=%d MB, Sys=%d MB",
+		len(leakyCache),
+		len(leakyCache)*1,
+		m.Alloc/1024/1024,
+		m.Sys/1024/1024)
 }
