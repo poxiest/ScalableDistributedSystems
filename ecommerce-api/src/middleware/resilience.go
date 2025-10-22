@@ -82,7 +82,7 @@ func init() {
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
 			failureRatio := float64(counts.TotalFailures) / float64(counts.Requests)
 
-			shouldTrip := counts.Requests >= 3 && failureRatio >= 0.5
+			shouldTrip := counts.Requests >= 3 && failureRatio >= 0.4
 
 			if counts.Requests%5 == 0 {
 				log.Printf("[CIRCUIT-BREAKER] Status - Requests: %d, Failures: %d, Ratio: %.2f%%",
@@ -132,20 +132,5 @@ func CircuitBreakerMiddleware() gin.HandlerFunc {
 				"retry_after": "20s",
 			})
 		}
-	}
-}
-
-func GetMetrics() gin.H {
-	return gin.H{
-		"bulkhead": gin.H{
-			"pool_name":       searchWorkerPool.name,
-			"max_workers":     searchWorkerPool.maxWorkers,
-			"active_workers":  searchWorkerPool.CurrentLoad(),
-			"available_slots": searchWorkerPool.maxWorkers - searchWorkerPool.CurrentLoad(),
-		},
-		"circuit_breaker": gin.H{
-			"name":  searchCircuitBreaker.Name,
-			"state": searchCircuitBreaker.State().String(),
-		},
 	}
 }

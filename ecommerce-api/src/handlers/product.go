@@ -156,7 +156,7 @@ func addToCache(query string) {
 
 	// Add new entry
 	key := fmt.Sprintf("%s-%d", query, time.Now().UnixNano())
-	leakyCache[key] = make([]byte, 1*1024*1024) // 1MB per entry
+	leakyCache[key] = make([]byte, 3*1024*1024) // 3MB per entry
 
 	// Log status
 	if len(leakyCache)%10 == 0 {
@@ -202,7 +202,7 @@ func logMemoryStatus() {
 
 	log.Printf("[MEMORY] Cache: %d entries ≈ %d MB | System Memory: Alloc=%d MB, Sys=%d MB",
 		len(leakyCache),
-		len(leakyCache)*1,
+		len(leakyCache)*3,
 		m.Alloc/1024/1024,
 		m.Sys/1024/1024)
 }
