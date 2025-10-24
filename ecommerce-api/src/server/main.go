@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"ecommerce-api/handlers"
-	"ecommerce-api/middleware"
+	// "ecommerce-api/middleware"
 	"ecommerce-api/services"
 	"github.com/gin-gonic/gin"
 )
@@ -31,16 +31,18 @@ func main() {
 			products.GET("/:productId", productHandler.GetProduct)
 			products.POST("/:productId/details", productHandler.AddProductDetails)
 
-			log.Println("Setting up PROTECTED search endpoint with resilience patterns...")
-			searchGroup := products.Group("/search")
-			searchGroup.Use(
-				middleware.BulkheadMiddleware(),       // PATTERN 1: Limit to 3 concurrent
-				middleware.CircuitBreakerMiddleware(), // PATTERN 2: Stop on 40% failures
-			)
-			{
-				searchGroup.GET("", productHandler.SearchProducts)
-			}
-			log.Println("Protected search endpoint.")
+			products.GET("/search", productHandler.SearchProducts)
+
+			// log.Println("Setting up PROTECTED search endpoint with resilience patterns...")
+			// searchGroup := products.Group("/search")
+			// searchGroup.Use(
+			// 	middleware.BulkheadMiddleware(),       // PATTERN 1: Limit to 3 concurrent
+			// 	middleware.CircuitBreakerMiddleware(), // PATTERN 2: Stop on 40% failures
+			// )
+			// {
+			// 	searchGroup.GET("", productHandler.SearchProducts)
+			// }
+			// log.Println("Protected search endpoint.")
 		}
 	}
 

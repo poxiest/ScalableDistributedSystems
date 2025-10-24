@@ -122,7 +122,7 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 
 	// INTENTIONAL BUG: Memory leak - cache never gets cleaned
 	// Each search allocates 3MB that's never freed
-	addToCache(query)
+	// addToCache(query)
 
 	var searchTerms []string
 	if query != "" {
