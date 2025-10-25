@@ -19,6 +19,9 @@ func main() {
 	productService := services.NewProductService()
 	productHandler := handlers.NewProductHandler(productService)
 
+	orderService := services.NewOrderService()
+	orderHandler := handlers.NewOrderHandler(orderService)
+
 	// Log the number of products loaded
 	log.Printf("Successfully loaded %d products into memory", productService.GetTotalProductCount())
 
@@ -43,6 +46,11 @@ func main() {
 			// 	searchGroup.GET("", productHandler.SearchProducts)
 			// }
 			// log.Println("Protected search endpoint.")
+		}
+
+		orders := v1.Group("/orders")
+		{
+			orders.POST("/sync", orderHandler.CreateOrderSync)
 		}
 	}
 
