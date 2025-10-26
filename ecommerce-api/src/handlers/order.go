@@ -53,3 +53,38 @@ func (h *OrderHandler) CreateOrderSync(c *gin.Context) {
 	// Return 200 OK
 	c.JSON(http.StatusOK, order)
 }
+
+func (h *OrderHandler) CreateOrderAsync(c *gin.Context) {
+	var req models.OrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Error:   "INVALID_INPUT",
+			Message: "Invalid order data",
+			Details: err.Error(),
+		})
+		return
+	}
+	
+	startTime := time.Now()
+	
+	// Process order asynchronously (just publish to SNS)
+	order, err := h.service.ProcessOrderAsync(&req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+			Error:   "ORDER_SUBMISSION_FAILED",
+			Message: "Failed to submit order",
+			Details: err.Error(),
+		})
+		return
+	}
+	
+	duration := time.Since(startTime)
+	log.Printf("[ASYNC] Order %s accepted in %.2fms", order.OrderID, duration.Seconds()*1000)
+	
+	// Return 202 Accepted immediately
+	c.JSON(http.StatusAccepted, gin.H{
+		"order_id": order.OrderID,
+		"status":   "pending",
+		"message":  "Order accepted and queued for processing",
+	})
+}

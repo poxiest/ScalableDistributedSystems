@@ -7,15 +7,24 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o main server/main.go
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /tmp/api-binary ./server/main.go
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /tmp/processor-binary ./processor/main.go
+
+RUN ls -lh /tmp/api-binary /tmp/processor-binary
 
 FROM alpine:latest
 
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates wget
 
-WORKDIR /src
-COPY --from=builder /src/main .
+WORKDIR /app
+
+COPY --from=builder /tmp/api-binary ./main
+COPY --from=builder /tmp/processor-binary ./processor
+
+RUN chmod +x ./main ./processor && \
+    ls -lha /app/ && \
+    echo "Binaries ready"
 
 EXPOSE 8080
 
-ENTRYPOINT ["./main"]
+CMD ["./main"]

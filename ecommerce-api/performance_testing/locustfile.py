@@ -29,13 +29,13 @@ class OrderLoadTest(FastHttpUser):
         }
         
         with self.client.post(
-            "/v1/orders/sync",
+            "/v1/orders/async",
             json=order_data,
-            name="Create Order (Sync)",
+            name="Create Order (Async)",
             catch_response=True,
             timeout=10
         ) as response:
-            if response.status_code == 200:
+            if response.status_code == 200 or response.status_code == 202:
                 response.success()
             elif response.status_code == 503:
                 # Service unavailable - system overloaded

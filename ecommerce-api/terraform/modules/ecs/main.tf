@@ -4,7 +4,7 @@ resource "aws_ecs_cluster" "this" {
 
   setting {
     name  = "containerInsights"
-    value = "enabled"
+    value = "enhanced"
   }
 }
 
@@ -22,8 +22,22 @@ resource "aws_ecs_task_definition" "this" {
     name      = "${var.service_name}-container"
     image     = var.image
     essential = true
+    
+    environment = var.sns_topic_arn != "" ? [
+      {
+        name  = "SNS_TOPIC_ARN"
+        value = var.sns_topic_arn
+      },
+      {
+        name  = "SQS_QUEUE_URL"
+        value = var.sqs_queue_url
+      }
+    ] : []
+    
     portMappings = [{
       containerPort = var.container_port
+      hostPort      = var.container_port
+      protocol      = "tcp"
     }]
     logConfiguration = {
       logDriver = "awslogs"
@@ -33,6 +47,9 @@ resource "aws_ecs_task_definition" "this" {
         "awslogs-stream-prefix" = "ecs"
       }
     }
+    
+    # Add command override if provided
+    command = length(var.container_command) > 0 ? var.container_command : null
   }])
 }
 
@@ -53,7 +70,7 @@ resource "aws_lb_target_group" "this" {
     port                = "traffic-port"
     protocol            = "HTTP"
     timeout             = 5
-    unhealthy_threshold = 2
+    unhealthy_threshold = 3
   }
 
   deregistration_delay = 30

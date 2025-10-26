@@ -81,3 +81,21 @@ variable "health_check_path" {
   type        = string
   default     = "/health"
 }
+
+variable "sns_topic_arn" {
+  description = "SNS Topic ARN for order processing"
+  type        = string
+  default     = ""
+}
+
+variable "sqs_queue_url" {
+  description = "SQS Queue URL for order processing"
+  type        = string
+  default     = ""
+}
+
+variable "container_command" {
+  description = "Command override for container"
+  type        = list(string)
+  default     = []
+}

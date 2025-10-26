@@ -3,10 +3,12 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
 	"ecommerce-api/handlers"
 	// "ecommerce-api/middleware"
 	"ecommerce-api/services"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -14,12 +16,21 @@ func main() {
 	// Initialize Gin router
 	router := gin.Default()
 
+	topicArn := os.Getenv("SNS_TOPIC_ARN")
+	queueURL := os.Getenv("SQS_QUEUE_URL")
+
+	var awsService *services.AWSService
+	if topicArn != "" && queueURL != "" {
+		awsService = services.NewAWSService(topicArn, queueURL)
+		log.Println("AWS services initialized")
+	}
+
 	// Initialize product service (this will load 100,000 products)
 	log.Println("Initializing product service and loading 100,000 products...")
 	productService := services.NewProductService()
 	productHandler := handlers.NewProductHandler(productService)
 
-	orderService := services.NewOrderService()
+	orderService := services.NewOrderService(awsService)
 	orderHandler := handlers.NewOrderHandler(orderService)
 
 	// Log the number of products loaded
@@ -51,6 +62,7 @@ func main() {
 		orders := v1.Group("/orders")
 		{
 			orders.POST("/sync", orderHandler.CreateOrderSync)
+			orders.POST("/async", orderHandler.CreateOrderAsync)
 		}
 	}
 
