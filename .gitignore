@@ -11,3 +11,5 @@ homework2/homework1.pem
 **.tfstate
 **.tfstate.*
 **/.terraform/
+.DS_Store
+**/.DS_Store
