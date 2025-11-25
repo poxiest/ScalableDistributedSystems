@@ -1,0 +1,4 @@
+Metric,LocalStack,AWS,Difference,Notes
+Processing Rate (msg/s),57.74,53.08,+8.8%,LocalStack is faster
+Processing Time,63s (1m 3s),68s (1m 8s),-5s,LocalStack finished sooner
+Total Messages,3638,3646,8,Slight difference in message count

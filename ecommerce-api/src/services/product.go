@@ -50,7 +50,7 @@ func NewProductService() *ProductService {
 
 // loadInitialProducts generates and loads 100,000 products at startup
 func (s *ProductService) loadInitialProducts() {
-	const totalProducts = 100000
+	const totalProducts = 25000
 		
 	categories := make([]int32, 0, len(CategoryIDToName))
 	for id := range CategoryIDToName {

@@ -2,6 +2,7 @@ package services
 
 import (
 	"log"
+	"os"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/session"
@@ -17,9 +18,22 @@ type AWSService struct {
 }
 
 func NewAWSService(topicArn, queueURL string) *AWSService {
-	sess := session.Must(session.NewSession(&aws.Config{
+	// Check if we're using LocalStack
+	endpointURL := os.Getenv("AWS_ENDPOINT_URL")
+	
+	config := &aws.Config{
 		Region: aws.String("us-east-1"),
-	}))
+	}
+	
+	// If LocalStack endpoint is set, configure custom endpoints
+	if endpointURL != "" {
+		log.Printf("[AWS] Using LocalStack endpoint: %s", endpointURL)
+		config.Endpoint = aws.String(endpointURL)
+		config.DisableSSL = aws.Bool(true)
+		config.S3ForcePathStyle = aws.Bool(true)
+	}
+	
+	sess := session.Must(session.NewSession(config))
 
 	return &AWSService{
 		SNSClient: sns.New(sess),

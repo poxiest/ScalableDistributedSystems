@@ -1,0 +1,9 @@
+Metric Type,Test,Environment,Total Requests,Requests/sec,Avg Response (ms),P50 (ms),P95 (ms),P99 (ms),Failure %,Total Messages,Processing Time (s),Processing Time,Processing Rate (msg/s),Per-Worker Rate (msg/s)
+API,Sync,LocalStack,885.0,4.93,8581.66,8800.0,9500.0,9700.0,0.0,,,,,
+API,Sync,AWS,885.0,4.93,8380.84,8600.0,9400.0,9900.0,0.0,,,,,
+API,Async,LocalStack,3330.0,475.96,63.98,59.0,120.0,150.0,0.0,,,,,
+API,Async,AWS,3456.0,182.01,233.29,190.0,380.0,400.0,0.0,,,,,
+API,Search,LocalStack,4752.0,26.51,2.44,2.0,5.0,10.0,0.0,,,,,
+API,Search,AWS,4364.0,24.33,41.18,37.0,47.0,140.0,0.0,,,,,
+Processing,Async,LocalStack,,,,,,,,3638.0,63.0,1m 3s,57.74,3.2
+Processing,Async,AWS,,,,,,,,3646.0,68.0,1m 8s,53.08,

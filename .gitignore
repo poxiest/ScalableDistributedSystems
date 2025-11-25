@@ -13,3 +13,10 @@ homework2/homework1.pem
 **/.terraform/
 .DS_Store
 **/.DS_Store
+
+ecommerce-api/performance_testing/create_report_docx.py
+ecommerce-api/performance_testing/final_mastery_report.docx
+ecommerce-api/performance_testing/generate_diagram.py
+ecommerce-api/performance_testing/generate_report.py
+ecommerce-api/performance_testing/results_aws
+ecommerce-api/performance_testing/results_localstack

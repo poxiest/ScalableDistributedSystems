@@ -73,6 +73,9 @@ func main() {
 			"total_products": productService.GetTotalProductCount(),
 		})
 	})
+	router.HEAD("/health", func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
 
 	port := ":8080"
 	log.Printf("Starting server on port %s", port)

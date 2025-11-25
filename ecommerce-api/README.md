@@ -49,9 +49,12 @@ cd ecommerce-api
 
 - **Go** 1.23.0 or higher
 - **Docker** 20.10 or higher
-- **Terraform** 1.5.0 or higher
-- **AWS CLI** configured with appropriate credentials
+- **Docker Compose** (for LocalStack development)
+  - Install: `brew install docker-compose` (macOS) or see [Docker Compose installation](https://docs.docker.com/compose/install/)
+- **Terraform** 1.5.0 or higher (for LocalStack and AWS deployments)
+- **AWS CLI** configured with appropriate credentials (for AWS deployments only)
 - **Git** for version control
+
 
 ## Quick Start
 
@@ -84,7 +87,82 @@ GOOS=linux GOARCH=amd64 go build -o main server/main.go
 GOOS=darwin GOARCH=arm64 go build -o main server/main.go
 ```
 
-### Docker Development
+### LocalStack Development (Recommended)
+
+Run the entire application stack locally with AWS service emulation using Docker Compose.
+
+1. **Start all services:**
+```bash
+docker-compose up -d
+```
+
+This will start:
+- **LocalStack** - AWS service emulation (SNS, SQS)
+- **API** - E-commerce API server on port 8080
+- **Processor** - Background worker for async order processing
+
+2. **Check service health:**
+```bash
+docker-compose ps
+```
+
+3. **View logs:**
+```bash
+# All services
+docker-compose logs -f
+
+# Specific service
+docker-compose logs -f api
+docker-compose logs -f processor
+docker-compose logs -f localstack
+```
+
+4. **Test the API:**
+```bash
+# Health check
+curl http://localhost:8080/health
+
+# Get product
+curl http://localhost:8080/v1/products/1
+
+# Create async order (will be processed by the worker)
+curl -X POST http://ecommerce-service-api-alb-1923201049.us-east-1.elb.amazonaws.com/v1/orders/async \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customer_id": 123,
+    "items": [
+      {"product_id": 1, "quantity": 2, "price": 29.99}
+    ]
+  }'
+
+# Create sync order (blocks until payment verified)
+curl -X POST http://localhost:8080/v1/orders/sync \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customer_id": 456,
+    "items": [
+      {"product_id": 2, "quantity": 1, "price": 49.99}
+    ]
+  }'
+```
+
+5. **Verify async processing:**
+```bash
+# Watch processor logs to see order processing
+docker-compose logs -f processor
+```
+
+6. **Stop all services:**
+```bash
+docker-compose down
+```
+
+7. **Clean up volumes:**
+```bash
+docker-compose down -v
+```
+
+### Docker Development (Without LocalStack)
 
 1. **Build Docker image:**
 ```bash
@@ -96,6 +174,9 @@ docker build -t ecommerce-api:latest .
 ```bash
 docker run -p 8080:8080 ecommerce-api:latest
 ```
+
+Note: Without LocalStack, async order endpoints will not work as SNS/SQS are not available.
+
 
 ## Infrastructure Deployment
 
@@ -326,7 +407,73 @@ Import the included `api.yaml` file into Postman:
 2. Click Import → File → Upload `api.yaml`
 3. Use the generated collection to test all endpoints
 
+## LocalStack Troubleshooting
+
+### LocalStack Not Starting
+
+If LocalStack fails to start:
+```bash
+# Check Docker is running
+docker ps
+
+# View LocalStack logs
+docker-compose logs localstack
+
+# Restart LocalStack
+docker-compose restart localstack
+```
+
+### Terraform Resources Not Created
+
+If SNS/SQS resources are not created:
+```bash
+# Check LocalStack health
+curl http://localhost:4566/_localstack/health
+
+# Manually run Terraform
+docker-compose exec localstack sh
+cd /etc/localstack/init/ready.d
+terraform init
+terraform apply -auto-approve
+```
+
+### API Cannot Connect to LocalStack
+
+Ensure services are on the same network:
+```bash
+# Check network
+docker network ls
+docker network inspect ecommerce-api_ecommerce-network
+
+# Verify environment variables
+docker-compose exec api env | grep AWS
+```
+
+### Processor Not Receiving Messages
+
+Check the processor logs and SQS queue:
+```bash
+# View processor logs
+docker-compose logs -f processor
+
+# Check SQS queue (from within LocalStack)
+docker-compose exec localstack awslocal sqs receive-message \
+  --queue-url http://localhost:4566/000000000000/order-queue
+```
+
+### Port Conflicts
+
+If port 4566 or 8080 is already in use:
+```bash
+# Find process using port
+lsof -i :4566
+lsof -i :8080
+
+# Kill the process or change ports in docker-compose.yml
+```
+
 ## Cleanup
+
 
 To destroy all AWS infrastructure:
 ```bash
